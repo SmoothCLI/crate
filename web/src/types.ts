@@ -197,11 +197,15 @@ export type Settings = {
   update?: UpdateInfo;
   // Owner-only: the read-only Subsonic API's switch and its two credentials.
   subsonic?: SubsonicSettings;
+  // Owner-only: the key that lets an app call /api as the owner.
+  api?: ApiSettings;
 };
 
 // The API key is sent as `apiKey=`; the password is what a player stores as its
 // password, so md5 token auth can work without exposing the web password.
 export type SubsonicSettings = { enabled: boolean; key: string; secret: string };
+
+export type ApiSettings = { key: string };
 
 // A stored cookie jar, described without its contents: how many sites it
 // covers, how big it is and when it was last written.

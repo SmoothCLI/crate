@@ -248,6 +248,10 @@ export function AdminPage() {
   const [subsonicSecret, setSubsonicSecret] = useState("");
   const [subsonicKeyReset, setSubsonicKeyReset] = useState(false);
   const [subsonicSecretReset, setSubsonicSecretReset] = useState(false);
+  // The queue API key for apps and scripts. Separate from the Subsonic key
+  // because it acts as the owner, not as a read-only player.
+  const [apiKey, setApiKey] = useState("");
+  const [apiKeyReset, setApiKeyReset] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   // The stored URL is never sent back, so a blank input cannot mean "kept":
   // the saved state is shown as a line, and the input only appears on Replace.
@@ -284,6 +288,8 @@ export function AdminPage() {
     setSubsonicSecret(fresh.subsonic?.secret ?? "");
     setSubsonicKeyReset(false);
     setSubsonicSecretReset(false);
+    setApiKey(fresh.api?.key ?? "");
+    setApiKeyReset(false);
     setQuota(String(fresh.guestQuota));
     setTwoFactor(fresh.twoFactor);
     setCookies(fresh.cookies);
@@ -337,7 +343,8 @@ export function AdminPage() {
       webhookGuests !== clean.webhookGuests ||
       subsonicOn !== (settings?.subsonic?.enabled ?? true) ||
       subsonicKeyReset ||
-      subsonicSecretReset
+      subsonicSecretReset ||
+      apiKeyReset
     ) {
       dirty.add("system");
     }
@@ -363,6 +370,7 @@ export function AdminPage() {
     subsonicOn,
     subsonicKeyReset,
     subsonicSecretReset,
+    apiKeyReset,
   ]);
   const dirty = dirtyTabs.size > 0;
 
@@ -591,6 +599,7 @@ export function AdminPage() {
         subsonicEnabled: subsonicOn,
         ...(subsonicKeyReset ? { subsonicKeyReset: true } : {}),
         ...(subsonicSecretReset ? { subsonicSecretReset: true } : {}),
+        ...(apiKeyReset ? { apiKeyReset: true } : {}),
         ...(webhookRemove || webhook.trim()
           ? { webhookUrl: webhookRemove ? null : webhook.trim() }
           : {}),
@@ -1548,6 +1557,39 @@ export function AdminPage() {
 
         <Section
           tab="system"
+          title="App API"
+          hint="Use the queue API from a script or your own app."
+        >
+          <div>
+            <span className="chip">API key</span>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <code className="mono break-all text-[12px]">{apiKey}</code>
+              <button type="button" className="btn shrink-0" onClick={() => copyText("api-key", apiKey)}>
+                {copied === "api-key" ? "Copied" : "Copy"}
+              </button>
+              <button
+                type="button"
+                className="btn shrink-0"
+                onClick={() => setApiKeyReset(true)}
+                disabled={apiKeyReset}
+              >
+                {apiKeyReset ? "New key on save" : "New key"}
+              </button>
+            </div>
+            <span className="block mt-1 text-[11.5px]" style={{ color: "var(--ink-3)" }}>
+              {apiKeyReset
+                ? "A new key is generated when you save. The old one stops working immediately."
+                : "Sent as Authorization: Bearer, X-API-Key, or apiKey= on /api requests. It acts as the owner and can queue downloads and change settings, so keep it private."}
+            </span>
+          </div>
+          <p className="text-[11.5px]" style={{ color: "var(--ink-3)" }}>
+            The queue API lives at <span className="mono">{window.location.origin}/api</span> and
+            answers CORS for browser apps. Use HTTPS when the instance is reachable from outside.
+          </p>
+        </Section>
+
+        <Section
+          tab="system"
           title="Subsonic API"
           hint="A read-only server for music players - Symfonium, DSub, Feishin and their kin."
         >
@@ -1639,9 +1681,11 @@ export function AdminPage() {
             Use HTTPS if this server is reachable from outside: a password in a URL is visible to
             everything in between.
           </p>
-        </Section>
-
-        <Section tab="system" title="Notifications" hint="One message per finished job, on the server.">
+        </Section>        <Section
+          tab="system"
+          title="Notifications"
+          hint="One message per finished job, on the server."
+        >
           <div>
             <span className="chip">Webhook</span>
             {webhookSet && !webhookEditing && !webhookRemove ? (

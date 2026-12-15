@@ -120,6 +120,9 @@ export const api = {
       subsonicEnabled?: boolean;
       subsonicKeyReset?: boolean;
       subsonicSecretReset?: boolean;
+      // The queue API key for apps and scripts; a reset replaces it on save.
+      apiKey?: string;
+      apiKeyReset?: boolean;
       // null removes the stored webhook; a blank string keeps it.
       webhookUrl?: string | null;
     },
