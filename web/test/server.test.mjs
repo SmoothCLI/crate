@@ -2533,6 +2533,93 @@ test("the Subsonic API can be switched off and uses its own credentials", async 
   }
 });
 
+// An app should be able to drive the queue API without a browser session. The
+// app key is its own credential, separate from the read-only Subsonic key.
+test("the queue API accepts the app API key as the owner", async () => {
+  const login = await call("/api/login", {
+    method: "POST",
+    body: { username: "owner", password: "testpassword" },
+  });
+  const cookie = cookieOf(login);
+  const settings = await json(await call("/api/settings", { cookie }));
+  const { key } = settings.api;
+  assert.match(key, /^[A-Za-z0-9_-]{16,64}$/);
+  assert.notEqual(key, settings.subsonic.key);
+  assert.notEqual(key, settings.subsonic.secret);
+
+  // A guest never receives the app key.
+  const guestCookie = cookieOf(await call("/api/guest", { method: "POST" }));
+  const guestView = await json(await call("/api/settings", { cookie: guestCookie }));
+  assert.equal(guestView.api, undefined);
+
+  // No credential and a wrong key are both refused.
+  assert.equal((await call("/api/jobs")).status, 401);
+  const wrong = await fetch(`${BASE}/api/jobs`, { headers: { authorization: "Bearer not-the-key" } });
+  assert.equal(wrong.status, 401);
+  assert.equal((await wrong.json()).error, "Invalid API key.");
+
+  // The three ways an app presents the key.
+  for (const headers of [{ authorization: `Bearer ${key}` }, { "x-api-key": key }]) {
+    const answer = await fetch(`${BASE}/api/jobs`, { headers });
+    assert.equal(answer.status, 200);
+    assert.ok(Array.isArray((await answer.json()).jobs));
+  }
+  const queryAnswer = await fetch(`${BASE}/api/jobs?apiKey=${encodeURIComponent(key)}`);
+  assert.equal(queryAnswer.status, 200);
+
+  // The key is the owner, both in /api/me and on owner-only routes.
+  const me = await (await fetch(`${BASE}/api/me`, { headers: { "x-api-key": key } })).json();
+  assert.equal(me.authed, true);
+  assert.equal(me.role, "owner");
+  const view = await (await fetch(`${BASE}/api/settings`, { headers: { "x-api-key": key } })).json();
+  assert.equal(view.canEdit, true);
+  assert.equal(view.username, "owner");
+
+  // The Subsonic key stays scoped to /rest, and the app key does not open /rest.
+  assert.equal(
+    (await fetch(`${BASE}/api/jobs`, { headers: { "x-api-key": settings.subsonic.key } })).status,
+    401,
+  );
+  const subsonic = await (
+    await fetch(`${BASE}/rest/ping?apiKey=${encodeURIComponent(key)}&v=1.16.1&c=test&f=json`)
+  ).json();
+  assert.equal(subsonic["subsonic-response"].error.code, 44);
+
+  // Browser apps on another origin can preflight and read the response.
+  const preflight = await fetch(`${BASE}/api/jobs`, {
+    method: "OPTIONS",
+    headers: {
+      origin: "https://app.example",
+      "access-control-request-method": "POST",
+      "access-control-request-headers": "authorization, content-type",
+    },
+  });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("access-control-allow-origin"), "*");
+  assert.match(preflight.headers.get("access-control-allow-headers") || "", /authorization/i);
+  const crossOrigin = await fetch(`${BASE}/api/jobs`, {
+    headers: { origin: "https://app.example", "x-api-key": key },
+  });
+  assert.equal(crossOrigin.headers.get("access-control-allow-origin"), "*");
+
+  // Rotating the key through the API itself proves owner-level writes and locks
+  // out whatever still uses the old value.
+  const rotatedResponse = await fetch(`${BASE}/api/settings`, {
+    method: "PUT",
+    headers: { "x-api-key": key, "content-type": "application/json" },
+    body: JSON.stringify({ apiKeyReset: true }),
+  });
+  assert.equal(rotatedResponse.status, 200);
+  const rotated = await rotatedResponse.json();
+  assert.ok(rotated.api?.key);
+  assert.notEqual(rotated.api.key, key);
+  assert.equal((await fetch(`${BASE}/api/jobs`, { headers: { "x-api-key": key } })).status, 401);
+  assert.equal(
+    (await fetch(`${BASE}/api/jobs`, { headers: { "x-api-key": rotated.api.key } })).status,
+    200,
+  );
+});
+
 // A player draws a track length, and the folder walk cannot know one. The probe
 // is measured once, cached against the file's mtime, and reused afterwards.
 test("the Subsonic API reports track durations from a cached probe", async (t) => {
