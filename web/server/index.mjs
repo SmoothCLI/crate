@@ -589,6 +589,9 @@ function cleanSubsonicKey(value) {
 settings.subsonicEnabled = settings.subsonicEnabled !== false;
 settings.subsonicKey = cleanSubsonicKey(settings.subsonicKey) || newSubsonicKey();
 settings.subsonicSecret = cleanSubsonicKey(settings.subsonicSecret) || newSubsonicKey();
+// The queue API key opens /api as the owner, so it is separate from the
+// read-only Subsonic key: rotating either leaves the other working.
+settings.apiKey = cleanSubsonicKey(settings.apiKey) || newSubsonicKey();
 
 delete settings.guestDir; // older files carried a server-side guest folder
 
@@ -1285,6 +1288,39 @@ function sessionFor(req) {
   return { token: key, role: entry.role, expires: entry.expires };
 }
 
+const API_KEY_TOKEN = "api-key";
+
+// Constant-time comparison for values of any length. Hashing first keeps the
+// length out of the comparison, which timingSafeEqual requires.
+function sameSecret(a, b) {
+  const left = createHash("sha256").update(String(a)).digest();
+  const right = createHash("sha256").update(String(b)).digest();
+  return timingSafeEqual(left, right);
+}
+
+// An app API key may travel in a header (preferred) or in the query string,
+// which is what lets a browser load streamed files and events directly. The
+// Subsonic key stays scoped to the read-only /rest API.
+function apiKeyRequest(req) {
+  const header = req.headers["x-api-key"];
+  if (typeof header === "string") return header.trim();
+  const authorization = req.headers.authorization;
+  if (typeof authorization === "string" && /^Bearer\s/i.test(authorization)) {
+    return authorization.replace(/^Bearer\s+/i, "").trim();
+  }
+  if (req.query && req.query.apiKey !== undefined) return String(req.query.apiKey);
+  return null;
+}
+
+function apiKeySession(req) {
+  const candidate = apiKeyRequest(req);
+  if (candidate === null) return { present: false, session: null };
+  if (candidate && sameSecret(candidate, settings.apiKey)) {
+    return { present: true, session: { token: API_KEY_TOKEN, role: "owner", expires: 0 } };
+  }
+  return { present: true, session: null };
+}
+
 // ------------------------------------------------------------------------ app
 
 const app = express();
@@ -1294,8 +1330,25 @@ app.disable("x-powered-by");
 app.set("trust proxy", "loopback");
 app.use(express.json({ limit: "256kb" }));
 
+// Browser apps on another origin need CORS. Cookies stay out of this: a
+// wildcard origin does not carry credentials, so only a caller that already
+// holds the API key can read anything.
+app.use("/api", (req, res, next) => {
+  res.set({
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-API-Key, Range",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+  });
+  if (req.method === "OPTIONS") {
+    res.status(204).end();
+    return;
+  }
+  next();
+});
+
 app.get("/api/me", (req, res) => {
-  const session = sessionFor(req);
+  const key = apiKeySession(req);
+  const session = key.present ? key.session : sessionFor(req);
   // Every load of the app passes through here, which is often enough to keep a
   // remembered device remembered.
   refreshRememberedCookie(req, res);
@@ -1593,6 +1646,16 @@ app.get("/api/covers/:file", (req, res) => {
 });
 
 app.use("/api", (req, res, next) => {
+  const key = apiKeySession(req);
+  if (key.present) {
+    if (!key.session) {
+      res.status(401).json({ error: "Invalid API key." });
+      return;
+    }
+    req.auth = key.session;
+    next();
+    return;
+  }
   const session = sessionFor(req);
   if (!session) {
     if (endedBySwitch(req)) {
@@ -1686,6 +1749,11 @@ function subsonicView() {
   };
 }
 
+// Owner-only: the key an app or script presents to the queue API.
+function apiView() {
+  return { key: settings.apiKey };
+}
+
 app.get("/api/settings", (req, res) => {
   const guest = req.auth.role === "guest" ? guestProfile(req.auth.token) : null;
   res.json({
@@ -1727,6 +1795,7 @@ app.get("/api/settings", (req, res) => {
     // Whether a jar is stored, and nothing about what is in it.
     cookies: req.auth.role === "owner" ? cookiesView() : undefined,
     subsonic: req.auth.role === "owner" ? subsonicView() : undefined,
+    api: req.auth.role === "owner" ? apiView() : undefined,
     ...webhookView(req.auth.role),
   });
 });
@@ -1923,6 +1992,15 @@ app.put("/api/settings", async (req, res) => {
     }
     settings.subsonicSecret = secret;
   }
+  if (body.apiKeyReset === true) settings.apiKey = newSubsonicKey();
+  else if (typeof body.apiKey === "string" && body.apiKey.trim()) {
+    const key = cleanSubsonicKey(body.apiKey);
+    if (!key) {
+      res.status(400).json({ error: "An API key is 16–64 letters, digits, dashes or underscores." });
+      return;
+    }
+    settings.apiKey = key;
+  }
   writeJson(SETTINGS_FILE, settings);
   res.json({
     ok: true,
@@ -1940,6 +2018,7 @@ app.put("/api/settings", async (req, res) => {
     guestQuotaUsed: 0,
     ...webhookView("owner"),
     subsonic: subsonicView(),
+    api: apiView(),
   });
 });
 
