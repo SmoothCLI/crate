@@ -6,6 +6,16 @@ All notable changes to Crate are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- An **app API key** for the queue API: `/admin → System → App API` shows a
+  generated key that authenticates `/api/*` as the owner through
+  `Authorization: Bearer`, `X-API-Key` or `apiKey=`, so a script or a separate
+  app can inspect links, queue downloads, manage jobs and read the library
+  without a browser session. It is separate from the read-only Subsonic key,
+  rotating it revokes old clients, and `/api/*` answers CORS preflights for
+  browser-based apps.
+
 ## [3.6.0] - 2026-11-17
 
 ### Added

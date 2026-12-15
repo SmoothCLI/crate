@@ -130,6 +130,16 @@ Use HTTPS for anything beyond a trusted LAN. Both `/rest/name` and
 [`docs/subsonic.md`](../docs/subsonic.md) has the endpoint table, curl examples
 and the limits worth knowing before pointing a player at it.
 
+## App API
+
+The JSON API under `/api` drives the web UI and is available to scripts and
+apps too. `/admin → System → App API` shows a generated API key; send it as
+`Authorization: Bearer <key>`, `X-API-Key: <key>`, or `?apiKey=<key>`. It acts as
+the owner (queue, tags, settings, library, files), and it is separate from the
+read-only Subsonic key; rotate it in `/admin` to revoke old clients. `/api/*`
+also answers CORS preflights for browser-based apps. See
+[`docs/api.md`](../docs/api.md) for the endpoint table and examples.
+
 ## Tests
 
 ```sh

@@ -222,6 +222,7 @@ ARTWORK_SIZE="1000"
 - [`web/README.md`](web/README.md) — the queue, `/admin`, formats, guests, cookies, covers, troubleshooting.
 - [`docs/reverse-proxy.md`](docs/reverse-proxy.md) — HTTPS and a public instance with Caddy or nginx, including SSE settings.
 - [`docs/subsonic.md`](docs/subsonic.md) — the read-only Subsonic API: connecting a player, endpoints, limits.
+- [`docs/api.md`](docs/api.md) — the queue API: app API key, CORS, endpoints.
 - [`MUSICBRAINZ.md`](MUSICBRAINZ.md) — matching rules and the artist map.
 - [`CHANGELOG.md`](CHANGELOG.md) — every release.
 - [`RELEASING.md`](RELEASING.md) — how versions, tags and images are made.
