@@ -210,13 +210,7 @@ struct LibraryView: View {
     }
 
     private func coverThumb(dir: String, title: String) -> some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color.accentColor.opacity(0.18))
-            Text(String(title.prefix(1)).uppercased())
-                .font(.caption.bold())
-        }
-        .frame(width: 36, height: 36)
+        ArtworkView(url: model.coverURL(dir: dir), title: title, authenticated: true, size: 44)
     }
 
     private func emptyNote(_ text: String) -> some View {

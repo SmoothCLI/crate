@@ -249,15 +249,23 @@ struct ReviewCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Review")
-                    .font(.headline)
+            HStack(alignment: .center, spacing: 12) {
+                ArtworkView(
+                    url: URL(string: draft.thumbnail),
+                    title: draft.title,
+                    size: 56,
+                    cornerRadius: 12
+                )
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Review")
+                        .font(.headline)
+                    Text(draft.kind == "playlist" ? "\(draft.rows.count) tracks" : "Single track")
+                        .font(.caption)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.secondary.opacity(0.15), in: Capsule())
+                }
                 Spacer()
-                Text(draft.kind == "playlist" ? "\(draft.rows.count) tracks" : "Single track")
-                    .font(.caption)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color.secondary.opacity(0.15), in: Capsule())
             }
 
             if draft.kind == "playlist" {
@@ -410,11 +418,20 @@ struct JobCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: iconName)
-                    .foregroundStyle(iconColor)
+                ArtworkView(
+                    url: job.thumb.flatMap { URL(string: $0) },
+                    title: job.title,
+                    size: 44,
+                    cornerRadius: 10
+                )
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(job.title)
-                        .font(.subheadline.bold())
+                    HStack(spacing: 5) {
+                        Image(systemName: iconName)
+                            .font(.caption)
+                            .foregroundStyle(iconColor)
+                        Text(job.title)
+                            .font(.subheadline.bold())
+                    }
                     Text(subtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)

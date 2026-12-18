@@ -522,6 +522,21 @@ enum DemoData {
         return APIClient.coverURL(baseURL: serverURL, dir: dir, credential: credential)
     }
 
+    func fetchImage(url: URL, authenticated: Bool) async throws -> Data {
+        guard let api else {
+            throw APIRequestError(status: 0, message: "Not connected.")
+        }
+        return try await api.imageData(url: url, authenticated: authenticated)
+    }
+
+    func cachedImage(_ key: String) -> Data? {
+        ImageCache.shared.data(for: key)
+    }
+
+    func cacheImage(_ data: Data, key: String) {
+        ImageCache.shared.store(data, for: key)
+    }
+
     func demoBlocked(_ action: String) {
         if isDemo {
             alertMessage = "Preview mode is read-only. Sign in with your owner account or API key to \(action)."

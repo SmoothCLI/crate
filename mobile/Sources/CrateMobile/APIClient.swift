@@ -140,6 +140,41 @@ actor APIClient {
         return try await request("GET", "/api/library/browse", query: query).0
     }
 
+    /// Fetch a cover or thumbnail as raw image bytes. `authenticated` decides
+    /// whether the owner credential is attached: true only for Crate's own
+    /// `/api/library/cover` (and uploaded cover paths), false for external CDNs.
+    func imageData(url: URL, authenticated: Bool) async throws -> Data {
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.timeoutInterval = 30
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        if authenticated {
+            applyAuth(to: &request)
+        }
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch {
+            throw APIRequestError(status: 0, message: "Could not load the image.")
+        }
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw APIRequestError(status: http.statusCode, message: "Image request failed (\(http.statusCode)).")
+        }
+        return data
+    }
+
+    private func applyAuth(to request: inout URLRequest) {
+        switch credential {
+        case .apiKey(let key):
+            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        case .session(let cookie):
+            request.setValue("audiodl_session=\(cookie)", forHTTPHeaderField: "Cookie")
+        case .none:
+            break
+        }
+    }
+
     /// URL for a library cover image, carrying the API key when that is the
     /// credential (the session cookie is sent as a header instead).
     nonisolated static func coverURL(baseURL: String, dir: String, credential: Credential) -> URL? {
@@ -192,14 +227,7 @@ actor APIClient {
         }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if auth {
-            switch credential {
-            case .apiKey(let key):
-                request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-            case .session(let cookie):
-                request.setValue("audiodl_session=\(cookie)", forHTTPHeaderField: "Cookie")
-            case .none:
-                break
-            }
+            applyAuth(to: &request)
         }
         return request
     }
