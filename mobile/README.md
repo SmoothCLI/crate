@@ -1,50 +1,32 @@
-# CrateMobile
+# Crate for iOS and Android
 
-This is a [Skip](https://skip.dev) dual-platform app project.
+A native mobile app for [Crate](https://github.com/SmoothCLI/crate), built from one SwiftUI codebase with [Skip](https://skip.dev). It talks to a self-hosted Crate server through its `/api` and works as the owner.
 
-<!-- TODO: add iOS screenshots to fastlane metadata
-## iPhone Screenshots
+## What it does
 
-<img alt="iPhone Screenshot" src="Darwin/fastlane/screenshots/en-US/1_en-US.png" style="width: 18%" /> <img alt="iPhone Screenshot" src="Darwin/fastlane/screenshots/en-US/2_en-US.png" style="width: 18%" /> <img alt="iPhone Screenshot" src="Darwin/fastlane/screenshots/en-US/3_en-US.png" style="width: 18%" /> <img alt="iPhone Screenshot" src="Darwin/fastlane/screenshots/en-US/4_en-US.png" style="width: 18%" /> <img alt="iPhone Screenshot" src="Darwin/fastlane/screenshots/en-US/5_en-US.png" style="width: 18%" />
--->
+- **First-time setup** – enter your server address. If the server has no owner yet, the app can complete the server's `/setup` (instance name, owner username and password) right from the phone.
+- **Sign in three ways** – owner username + password (with the 6-digit authenticator code when two-factor is on), or the app API key from `/admin → System → App API`. Both grant owner access, the same as the web app.
+- **Stay signed in** – the server address, login method and credentials are saved on the device (Keychain on iOS, encrypted shared preferences on Android through SkipKeychain). A remembered session lasts across launches and server restarts, so there is no re-login on every open. Signing out or forgetting the server clears the stored credential.
+- **Preview mode** – without a valid login the app stays read-only and shows sample queue and library content, with every mutating action explaining that you need to sign in. Nothing is sent to the server in preview mode.
+- **Queue** – paste a track or playlist link, inspect it, review and edit tags/format/quality, pick tracks, see conflicts and choose skip or overwrite, then queue the download. Live progress comes from polling `/api/jobs`; active jobs can be cancelled, failed ones retried, and finished ones cleared or removed.
+- **Library** – browse artists, albums and tracks, search and sort, and inspect track metadata and cover art.
+- **Settings** – server details, signed-in method, account status, download defaults and sign-out / forget-server actions.
 
-<!-- TODO: add Android screenshots to fastlane metadata
-## Android Screenshots
+## Building and running
 
-<img alt="Android Screenshot" src="Android/fastlane/metadata/android/en-US/images/phoneScreenshots/1_en-US.png" style="width: 18%" /> <img alt="Android Screenshot" src="Android/fastlane/metadata/android/en-US/images/phoneScreenshots/2_en-US.png" style="width: 18%" /> <img alt="Android Screenshot" src="Android/fastlane/metadata/android/en-US/images/phoneScreenshots/3_en-US.png" style="width: 18%" /> <img alt="Android Screenshot" src="Android/fastlane/metadata/android/en-US/images/phoneScreenshots/4_en-US.png" style="width: 18%" /> <img alt="Android Screenshot" src="Android/fastlane/metadata/android/en-US/images/phoneScreenshots/5_en-US.png" style="width: 18%" />
--->
+Requirements: Xcode, Skip CLI (`skip doctor`), and Android Studio / an Android emulator for the Android side.
 
-## Building
+```sh
+cd mobile
+skip verify
+skip app launch            # builds iOS and Android and launches both
+skip app launch --ios      # iOS simulator only
+```
 
-This project is both a stand-alone Swift Package Manager module,
-as well as an Xcode project that builds and translates the project
-into a Kotlin Gradle project for Android using the skipstone plugin.
+The Xcode workspace is `Project.xcworkspace`; the Android Gradle project is generated under `Android/`. `SKIP_ACTION=build` in `Darwin/CrateMobile.xcconfig` (or on the xcodebuild command line) compiles both platforms without installing to a device.
 
-## Running
+The iOS app permits plain HTTP servers for local/LAN instances (`NSAllowsArbitraryLoads`), and the Android manifest enables cleartext traffic for the same reason. Use HTTPS for anything reachable from the public internet.
 
-Xcode and Android Studio must be downloaded and installed in order to
-run the app in the iOS simulator / Android emulator.
-An Android emulator must already be running, which can be launched from
-Android Studio's Device Manager.
+## API compatibility
 
-The project can be opened and run in Xcode from
-`Project.xcworkspace`, which also enabled parallel
-development of any Skip libary dependencies.
-
-To run both the Swift and Kotlin apps simultaneously,
-launch the "CrateMobile App" target from Xcode.
-A build phases runs the "Launch Android APK" script that
-will deploy the Skip app to a running Android emulator or connected device.
-Logging output for the iOS app can be viewed in the Xcode console, and in
-Android Studio's logcat tab for the transpiled Kotlin app, or
-using `adb logcat` from a terminal.
-
-## Testing
-
-The module can be tested using the standard `swift test` command
-or by running the test target for the macOS destination in Xcode,
-which will run the Swift tests as well as the transpiled
-Kotlin JUnit tests in the Robolectric Android simulation environment.
-
-Parity testing can be performed with `skip test`,
-which will output a table of the test results for both platforms.
+The app uses the same endpoints as the Crate web UI: `/api/me`, `/api/setup`, `/api/login`, `/api/login/2fa`, `/api/settings`, `/api/inspect`, `/api/plan`, `/api/jobs` (including cancel, retry, remove), `/api/library/browse` and `/api/library/track`. Credentials travel as `Authorization: Bearer <key>` for API-key sessions or as the `audiodl_session` cookie for password sessions.
