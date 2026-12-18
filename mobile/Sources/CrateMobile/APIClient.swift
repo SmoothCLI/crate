@@ -44,8 +44,10 @@ actor APIClient {
 
     // MARK: - Public endpoints
 
+    /// `/api/me` is public, but it only reports the signed-in owner when the
+    /// stored key or cookie is sent along; without one it stays anonymous.
     func me() async throws -> MeResponse {
-        try await request("GET", "/api/me", auth: false).0
+        try await request("GET", "/api/me").0
     }
 
     func setupInfo() async throws -> SetupInfo {
