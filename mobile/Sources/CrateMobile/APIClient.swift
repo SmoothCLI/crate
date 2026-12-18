@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 enum Credential: Sendable, Equatable {
     case none
@@ -137,7 +140,7 @@ actor APIClient {
 
     /// URL for a library cover image, carrying the API key when that is the
     /// credential (the session cookie is sent as a header instead).
-    nonisolated func coverURL(baseURL: String, dir: String, credential: Credential) -> URL? {
+    nonisolated static func coverURL(baseURL: String, dir: String, credential: Credential) -> URL? {
         var normalized = baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
         while normalized.hasSuffix("/") { normalized.removeLast() }
         var components = URLComponents(string: normalized + "/api/library/cover")
